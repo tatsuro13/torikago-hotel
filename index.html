@@ -2,110 +2,153 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>ミズカサ</title>
-<meta name="claude:search" content="ミズカサは、下から水が上がってくる巨大温室の塔を、植木鉢ロボットのハチが昇降機を乗り継いで登る横から見たアクションゲーム。苗を集め、風のラッパで敵を縦穴へ吹き落とし、屋上の気球で脱出する。切り絵ふうの明るい絵で全4ステージ。キーボードとタッチの両方で遊べる。Elevator platform action game, original.">
+<title>トリカゴホテル | 昇降機とドアで潜入するアクションゲーム</title>
+<meta name="description" content="鳥たちのホテルに潜入し、カラスの組織に奪われた楽譜を取り返す横から見たアクションゲーム。昇降機とドアを使って撃ち合いを切り抜け、夜明けまでに白鳥で逃げろ。全4ステージ、ブラウザで無料、キーボードとタッチに対応。">
+<meta name="application-name" content="トリカゴホテル">
+<meta name="apple-mobile-web-app-title" content="トリカゴホテル">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<!-- 共有カード。画像は絶対 URL でないと読まれないので、公開先を変えたらここも変える -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="トリカゴホテル">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="トリカゴホテル | 昇降機とドアで潜入するアクションゲーム">
+<meta property="og:description" content="鳥たちのホテルに潜入し、カラスの組織に奪われた楽譜を取り返す横から見たアクションゲーム。昇降機とドアを使って撃ち合いを切り抜け、夜明けまでに白鳥で逃げろ。全4ステージ、ブラウザで無料、キーボードとタッチに対応。">
+<meta property="og:url" content="https://torikago-hotel.pages.dev/">
+<meta property="og:image" content="https://torikago-hotel.pages.dev/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="黒い帽子のオレンジの鳥YOUと、カラスのエージェントTHEMがホテルの廊下で向かい合う絵">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "トリカゴホテル", "alternateName": "Torikago Hotel", "description": "鳥たちのホテルに潜入し、カラスの組織に奪われた楽譜を取り返す横から見たアクションゲーム。昇降機とドアを使って撃ち合いを切り抜け、夜明けまでに白鳥で逃げろ。全4ステージ、ブラウザで無料、キーボードとタッチに対応。", "url": "https://torikago-hotel.pages.dev/", "image": "https://torikago-hotel.pages.dev/og.jpg", "inLanguage": "ja", "genre": "Action", "playMode": "https://schema.org/SinglePlayer", "gamePlatform": "Web browser", "applicationCategory": "GameApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": 0, "priceCurrency": "JPY"}}</script>
+<meta name="claude:search" content="トリカゴホテルは、ホテルの建築断面図の中で遊ぶ横から見たアクションゲーム。オレンジ色の鳥YOUが昇降機とドアを使い、黒い鳥のエージェントTHEMと撃ち合いながら黄色いドアの楽譜を取り返し、白鳥のゴンドラで脱出する。引用符つきのラベルと寸法線を使った無彩色の工業的なデザインで、館ごとに紙、青焼き、コンクリート、黒に変わる。全4ステージ、キーボードとタッチに対応。Original elevator shooter with doors.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
 <style>
-:root{--ink:#2f1b45;--paper:#fffaf0;--pot:#dd5f36;--pot-d:#a83d1a;--water:#12628f;--car:#f6b92f;color-scheme:light}
+:root{--ink:#0a0a0a;--you:#ff4f12;--goal:#ffe100;--line:3px solid var(--ink);color-scheme:light}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{background:#5fb4d9;color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#dfe2e4;color:var(--ink);font:500 16px/1.6 Archivo,"Helvetica Neue",Arial,"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-h1,h2{font-family:"Dela Gothic One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif;font-weight:400;margin:0;line-height:1.1}
+h1,h2{font-weight:900;margin:0;line-height:1.02;letter-spacing:-.02em}
 p{margin:0}
-button{font:inherit;font-weight:900;color:var(--ink);cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-kbd{font:inherit;font-weight:900;display:inline-block;min-width:30px;padding:0 7px;text-align:center;background:var(--paper);border-radius:6px;box-shadow:0 2px 0 var(--ink)}
+button{font:inherit;font-weight:900;color:var(--ink);cursor:pointer;border:0;border-radius:0;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:-8px}
+kbd{font:inherit;font-weight:900;display:inline-block;min-width:30px;padding:0 6px;text-align:center;border:2px solid var(--ink)}
 [hidden]{display:none!important}
 
-.go{background:var(--pot);color:#fff;font-size:20px;padding:12px 30px;border-radius:8px 8px 22px 22px;box-shadow:inset 0 8px 0 #ee7a4c,0 4px 0 var(--pot-d);transition:transform .08s}
-.go:hover{transform:translateY(-2px)}
-.go:active{transform:translateY(3px)}
-.sub{background:none;text-decoration:underline;text-underline-offset:4px;padding:8px 14px}
+.go{display:block;width:100%;background:var(--you);font-size:clamp(20px,2.4vw,30px);line-height:1.2;padding:18px 24px;text-align:left}
+.go:hover{background:var(--ink);color:#fff}
+.go:hover:focus-visible{outline-color:#fff}
+.sub{display:block;width:100%;background:#fff;text-align:left;padding:10px 24px}
+.sub:hover{background:var(--goal)}
 
-#title{position:fixed;inset:0;display:flex;gap:clamp(14px,2.4vw,38px);padding:clamp(18px,5vh,54px) clamp(18px,4vw,64px);width:min(44vw,720px)}
-#title h1{writing-mode:vertical-rl;font-size:min(20.5vh,13vw);line-height:1;color:transparent;background:linear-gradient(var(--ink) 0 58%,var(--water) 58.2%);-webkit-background-clip:text;background-clip:text;align-self:flex-start}
-.intro{display:flex;flex-direction:column;justify-content:flex-end;gap:16px;align-items:flex-start;max-width:300px}
-.intro>p{font-weight:700}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;align-items:center;margin:0;font-size:15px;font-weight:700}
-.keys dt{display:flex;gap:4px}.keys dd{margin:0}
-#stages{display:flex;flex-wrap:wrap;gap:6px}
-#stages button{background:var(--paper);border-radius:8px;padding:6px 12px;font-size:14px}
-#stages button:disabled{opacity:.5;cursor:not-allowed}
-#best{font-size:15px;min-height:0}#best:empty{display:none}
+/* 図面の表題欄 */
+#title{position:fixed;inset:0 0 0 auto;width:min(42vw,560px);background:#fff;border-left:var(--line);display:flex;flex-direction:column}
+#title>*{border-bottom:var(--line)}
+#title h1{flex:1;display:flex;flex-direction:column;justify-content:center;font-size:min(8.6vw,116px,17vh);padding:20px 24px 24px}
+.lead{padding:14px 24px;font-weight:700}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);margin:0;font-weight:700}
+.keys div{display:flex;gap:9px;align-items:center;padding:9px 0 9px 24px}
+.keys dt{display:flex;gap:3px}.keys dd{margin:0}
+#stages{display:grid;grid-template-columns:repeat(4,1fr)}
+#stages button{min-height:74px;padding:8px 10px;font-size:15px;line-height:1.2;text-align:left;display:flex;align-items:flex-end;border-left:var(--line)}
+#stages button:first-child{border-left:0}
+#stages button:nth-child(1){background:#fff}
+#stages button:nth-child(2){background:#1b46dd;color:#fff}
+#stages button:nth-child(3){background:#bcc0c2}
+#stages button:nth-child(4){background:#0a0a0a;color:#fff}
+#stages button:not(:disabled):hover{background:var(--goal);color:var(--ink)}
+#stages button:disabled{cursor:not-allowed}
+#stages button:disabled::before{content:'"LOCKED"';position:absolute;font-size:13px;margin-bottom:34px}
+#best{padding:8px 24px;font-weight:900;border-bottom:0!important}#best:empty{display:none}
 
-.card{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:20px;background:rgba(18,98,143,.62)}
-.card>div{background:var(--paper);border-radius:14px 14px 44px 44px;padding:30px clamp(22px,5vw,48px) 26px;display:grid;gap:14px;justify-items:center;width:min(92vw,440px)}
-.card h2{font-size:clamp(26px,5vw,36px)}
-.card table{border-collapse:collapse;width:100%;font-weight:700}
-.card th,.card td{padding:5px 4px;text-align:right;font-weight:700;border-bottom:2px dotted #d9c9d6}
-.card th{text-align:left}
-.score{font-size:34px;font-weight:900;line-height:1.1}
+.card{position:fixed;inset:0;display:grid;place-content:center;padding:16px;background:rgba(10,10,10,.5)}
+.card>div{background:#fff;border:var(--line);width:min(92vw,520px)}
+.card>div>*{border-bottom:var(--line)}
+.card>div>:last-child{border-bottom:0}
+.card h2{font-size:clamp(30px,6.4vw,52px);padding:30px 24px 24px}
+.card p{padding:12px 24px;font-weight:700}
+.card table{border-collapse:collapse;width:100%}
+.card th,.card td{padding:9px 24px 9px 0;text-align:right;font-weight:900}
+.card th{text-align:left;padding-left:24px;font-weight:700}
+.card tr+tr{border-top:1px solid var(--ink)}
+.card .score{font-size:clamp(44px,9vw,72px);font-weight:900;line-height:1;letter-spacing:-.03em;padding:16px 24px;background:var(--goal)}
 
-#banner{position:fixed;left:0;right:0;top:25%;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+#banner{position:fixed;left:0;right:0;top:27%;pointer-events:none;opacity:0;text-align:center}
 #banner.on{opacity:1}
-#banner h2{font-size:clamp(28px,5.4vw,52px);color:var(--paper);paint-order:stroke;-webkit-text-stroke:10px var(--ink)}
-#banner p{display:inline-block;margin-top:10px;background:var(--ink);color:var(--paper);font-weight:700;padding:4px 16px;border-radius:20px}
+#banner h2{display:inline-block;background:var(--ink);color:#fff;font-size:clamp(34px,8vw,92px);padding:.16em .3em .2em}
+#banner p{display:table;margin:0 auto;background:var(--you);font-weight:900;font-size:clamp(16px,2vw,22px);padding:6px 18px}
+body[data-mode=pause] #banner{opacity:0}
 
-#tools{position:fixed;top:18px;right:18px;display:flex;gap:8px}
-#tools button{width:46px;height:46px;border-radius:50%;background:rgba(255,250,240,.93);display:grid;place-items:center;padding:0}
+#tools{position:fixed;top:0;right:0;display:flex}
+#tools button{width:50px;height:50px;background:#fff;border-left:2px solid var(--ink);display:grid;place-items:center;padding:0}
+#tools button:hover{background:var(--goal)}
 #tools svg{width:22px;height:22px;fill:var(--ink)}
 #mute[aria-pressed=true] .wave{display:none}#mute[aria-pressed=false] .off{display:none}
-body[data-mode=pause] #banner{opacity:0}
-body[data-mode=title] #pauseBtn,body[data-mode=menu] #pauseBtn{display:none}
+body[data-mode=title] #pauseBtn{display:none}
+body[data-mode=menu] #pauseBtn{visibility:hidden}
+body[data-mode=title] #tools button{border-bottom:2px solid var(--ink)}
 
 #pads{display:none;position:fixed;inset:auto 0 0;height:190px;touch-action:none;pointer-events:none}
-#pads [data-act]{position:absolute;width:64px;height:64px;border-radius:18px;background:rgba(255,250,240,.72);display:grid;place-items:center;font-weight:900;font-size:17px;pointer-events:auto;touch-action:none}
-#pads .on{background:var(--car)}
+#pads [data-act]{position:absolute;width:66px;height:66px;background:rgba(255,255,255,.86);border:var(--line);display:grid;place-items:center;font-weight:900;font-size:16px;pointer-events:auto;touch-action:none}
+#pads .on{background:var(--you)}
 #pads svg{width:26px;height:26px;fill:var(--ink)}
 @media (hover:none) and (pointer:coarse){
-  body:not([data-mode=title]):not([data-mode=menu]):not([data-mode=pause]) #pads{display:block}
+  body[data-mode=play] #pads,body[data-mode=after] #pads{display:block}
   .keys{display:none}
 }
-@media (max-width:619px){#tools{top:10px;right:10px}#tools button{width:40px;height:40px;min-height:40px}}
+@media (max-width:619px){#tools button{width:44px;height:44px}}
+@media (max-width:1100px){.keys{grid-template-columns:repeat(2,1fr)}#stages{grid-template-columns:repeat(2,1fr)}#stages button{min-height:58px}#stages button:disabled::before{margin-bottom:22px}#stages button:nth-child(3){border-left:0}#stages button:nth-child(n+3){border-top:var(--line)}}
 @media (orientation:portrait){
-  #title{width:auto;padding:22px 20px;height:56%}
-  #title h1{font-size:min(12.5vh,21vw)}
-  .intro{justify-content:flex-start;padding-top:52px;gap:12px}
-  .keys{font-size:14px}
+  #title{inset:0 0 auto;width:auto;border-left:0}
+  #title h1{font-size:min(18.5vw,118px);padding:52px 18px 16px}
+  .lead{padding:10px 18px;font-size:15px;line-height:1.5}.go,.sub,#best{padding-left:18px}
+  #stages{grid-template-columns:repeat(4,1fr)}
+  #stages button,#stages button:nth-child(n+3){border-top:0;min-height:66px;font-size:14px;padding:7px 6px}
+  #stages button:nth-child(3){border-left:var(--line)}
+  #stages button:disabled::before{font-size:11px;margin-bottom:36px}
 }
 @media (orientation:landscape) and (max-height:480px){
-  #title{width:56vw;padding:16px 18px}
-  #title h1{font-size:21vh}
-  .intro{gap:9px;font-size:14px;line-height:1.45;max-width:350px;justify-content:center}
-  .keys{font-size:13px;gap:5px 8px;grid-template-columns:auto auto auto auto}
-  #stages button{min-height:36px;padding:4px 9px;font-size:13px}
-  .go{padding:9px 26px;font-size:18px}
-  .card>div{padding:18px 26px 14px;gap:8px}
-  #pads [data-act]{background:rgba(255,250,240,.55)}
+  #title{width:46vw}
+  #title h1{font-size:15vh;padding:8px 16px;flex:1}
+  .lead{display:none}.go{padding:9px 16px;font-size:19px}
+  .keys{font-size:13px;grid-template-columns:repeat(3,1fr)}.keys div{padding:3px 0 3px 12px;gap:6px}
+  #stages{grid-template-columns:repeat(4,1fr)}
+  #stages button,#stages button:nth-child(n+3){min-height:52px;font-size:13px;border-top:0;padding:5px 6px}
+  #stages button:nth-child(3){border-left:var(--line)}
+  #stages button:disabled::before{font-size:11px;margin-bottom:18px}
+  #best{padding:3px 16px;font-size:13px}
+  .card h2{font-size:28px;padding:14px 20px 10px}.card p{padding:6px 20px}.card .score{font-size:36px;padding:8px 20px}.card th,.card td{padding-top:4px;padding-bottom:4px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body data-mode="title">
 <canvas id="view" aria-label="ゲーム画面"></canvas>
 
 <section id="title" class="screen">
-  <h1>ミズカサ</h1>
-  <div class="intro">
-    <p>温室の塔に水が上がってくる。植木鉢ロボットのハチになって昇降機を乗り継ぎ、苗を連れて屋上の気球へ。</p>
-    <button id="start" class="go" type="button">塔に入る</button>
-    <dl class="keys">
-      <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>歩く</dd>
-      <dt><kbd>↑</kbd></dt><dd>カゴを呼ぶ、上へ</dd>
-      <dt><kbd>↓</kbd></dt><dd>しゃがむ、下へ</dd>
-      <dt><kbd>X</kbd></dt><dd>跳ぶ</dd>
-      <dt><kbd>Z</kbd></dt><dd>風を吹く</dd>
-    </dl>
-    <div id="stages" role="group" aria-label="棟を選ぶ"></div>
-    <p id="best"></p>
-  </div>
+  <h1><span>"トリカゴ</span><span>ホテル"</span></h1>
+  <p class="lead">明日の演奏会の楽譜が、カラスの組織に奪われた。夜明けまでに全パートを取り返し、白鳥で逃げろ。</p>
+  <button id="start" class="go" type="button">"潜入する"</button>
+  <dl class="keys">
+    <div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>歩く</dd></div>
+    <div><dt><kbd>↑</kbd></dt><dd>ドア、カゴ</dd></div>
+    <div><dt><kbd>↓</kbd></dt><dd>しゃがむ</dd></div>
+    <div><dt><kbd>Z</kbd></dt><dd>撃つ</dd></div>
+    <div><dt><kbd>X</kbd></dt><dd>跳ぶ</dd></div>
+    <div><dt><kbd>P</kbd></dt><dd>休む</dd></div>
+  </dl>
+  <div id="stages" role="group" aria-label="館を選ぶ"></div>
+  <p id="best"></p>
 </section>
 
 <section id="paused" class="screen card" hidden><div>
-  <h2>ひと休み</h2>
+  <h2>"ひと休み"</h2>
   <button id="resume" class="go" type="button">つづける</button>
   <button class="sub home" type="button">タイトルへ戻る</button>
 </div></section>
@@ -114,15 +157,15 @@ body[data-mode=title] #pauseBtn,body[data-mode=menu] #pauseBtn{display:none}
   <h2 id="deadHead"></h2>
   <p id="deadTip"></p>
   <p id="deadLeft"></p>
-  <button id="retry" class="go" type="button">この棟をやり直す</button>
+  <button id="retry" class="go" type="button">この館をやり直す</button>
   <button class="sub home" type="button">タイトルへ戻る</button>
 </div></section>
 
 <section id="over" class="screen card" hidden><div>
   <h2 id="overHead"></h2>
-  <p>鉢を使い切った。得点は</p>
+  <p>潜入は失敗。得点は</p>
   <p id="overScore" class="score"></p>
-  <button id="again" class="go" type="button">同じ棟から始める</button>
+  <button id="again" class="go" type="button">同じ館から始める</button>
   <button class="sub home" type="button">タイトルへ戻る</button>
 </div></section>
 
@@ -130,12 +173,12 @@ body[data-mode=title] #pauseBtn,body[data-mode=menu] #pauseBtn{display:none}
   <h2 id="clearName"></h2>
   <table><tbody id="clearRows"></tbody></table>
   <p id="clearScore" class="score"></p>
-  <button id="next" class="go" type="button">次の棟へ</button>
+  <button id="next" class="go" type="button">次の館へ</button>
 </div></section>
 
 <section id="ending" class="screen card" hidden><div>
-  <h2>すべての棟から脱出</h2>
-  <p>気球は雲の上へ。連れてきた苗は、水の来ない丘に植えられた。</p>
+  <h2>"演奏会"は<br>開かれた</h2>
+  <p>五つのパートがそろい、朝の広場に一曲目が鳴りはじめる。</p>
   <p id="endScore" class="score"></p>
   <p id="endBest"></p>
   <button class="go home" type="button">タイトルへ戻る</button>
@@ -144,7 +187,7 @@ body[data-mode=title] #pauseBtn,body[data-mode=menu] #pauseBtn{display:none}
 <div id="banner" aria-live="polite"><h2 id="bannerHead"></h2><p id="bannerSub"></p></div>
 
 <div id="tools">
-  <button id="mute" type="button" aria-pressed="false" aria-label="音を消す"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="wave" d="M14.5 8.2v7.6a4.2 4.2 0 0 0 0-7.6zM14.5 4v2.1a6.3 6.3 0 0 1 0 11.8V20a8.3 8.3 0 0 0 0-16z"/><path class="off" d="m15 9 1.4-1.4L19 10.200l2.600-2.600L23 9l-2.600 2.600L23 14.200l-1.400 1.400L19 13l-2.600 2.600L15 14.200l2.600-2.600z"/></svg></button>
+  <button id="mute" type="button" aria-pressed="false" aria-label="音を消す"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="wave" d="M14.5 8.2v7.6a4.2 4.2 0 0 0 0-7.6zM14.5 4v2.1a6.3 6.3 0 0 1 0 11.8V20a8.3 8.3 0 0 0 0-16z"/><path class="off" d="m15 9 1.400-1.400L19 10.200l2.600-2.600L23 9l-2.600 2.600L23 14.200l-1.400 1.400L19 13l-2.600 2.600L15 14.200l2.600-2.600z"/></svg></button>
   <button id="pauseBtn" type="button" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
 </div>
 
@@ -153,7 +196,7 @@ body[data-mode=title] #pauseBtn,body[data-mode=menu] #pauseBtn{display:none}
   <div data-act="right" style="left:142px;bottom:52px"><svg viewBox="0 0 24 24"><path d="M8 4v16l11-8z"/></svg></div>
   <div data-act="up" style="left:78px;bottom:88px"><svg viewBox="0 0 24 24"><path d="M4 16h16L12 5z"/></svg></div>
   <div data-act="down" style="left:78px;bottom:16px"><svg viewBox="0 0 24 24"><path d="M4 8h16l-8 11z"/></svg></div>
-  <div data-act="fire" style="right:88px;bottom:28px">風</div>
+  <div data-act="fire" style="right:88px;bottom:28px">撃つ</div>
   <div data-act="jump" style="right:14px;bottom:74px">跳ぶ</div>
 </div>
 

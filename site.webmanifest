@@ -1,0 +1,31 @@
+{
+  "name": "トリカゴホテル",
+  "description": "鳥たちのホテルに潜入し、カラスの組織に奪われた楽譜を取り返す横から見たアクションゲーム。昇降機とドアを使って撃ち合いを切り抜け、夜明けまでに白鳥で逃げろ。全4ステージ、ブラウザで無料、キーボードとタッチに対応。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#dfe2e4",
+  "theme_color": "#ffffff",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

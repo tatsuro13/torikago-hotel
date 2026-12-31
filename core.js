@@ -1,34 +1,23 @@
-// ミズカサ — ゲームのルール(DOM・描画に依存しない)
+// トリカゴホテル — ゲームのルール(DOM・描画に依存しない)
 // create(stage) で状態を作り、step(state, input, dt) を 1/60 秒ごとに呼ぶ。
 // 起きたことは state.ev に積まれ、音と演出の側がそれを読む。
-// y は下向きが正。地上階の床が y=0、f 階の床は y=-f*FH。
+// y は下向きが正。f 階の床は y=-f*FH。
 (function (root) {
   'use strict';
 
-  const W = 720;        // 塔の幅
-  const FH = 96;        // 1 階ぶんの高さ
-  const SLAB = 10;      // 床板の厚み
-  const SW = 56;        // 縦穴の幅
-  const CARH = 74;      // カゴの高さ
-  const CART = 6;       // カゴの床板の厚み
-  const HW = 10;        // キャラの半幅(壁との当たり)
-  const STAND = 40, CROUCH = 22;
-  const WALK = 132, JUMP = 252, GRAV = 800, MAXFALL = 540, CLIMB = 95;
-  const RIDE = 125, CRUISE = 72;
-  const STEP = 8;       // この段差までは歩いてまたげる
-  const FALL_HURT = FH * 1.6;
-  const FALL_KILL = FH * 0.8;
+  const W = 720, FH = 96, SLAB = 10;
+  const SW = 56, CARH = 74, CART = 6;   // 縦穴の幅、カゴの高さと床板
+  const HW = 10, STAND = 40, CROUCH = 22;
+  const WALK = 136, JUMP = 252, GRAV = 800, MAXFALL = 540;
+  const RIDE = 135, CRUISE = 72, STEP = 8;
+  const FALL_HURT = FH * 1.6, FALL_KILL = FH * 0.8;
+  const FOE = { crow: { h: 38, low: 24, v: 58, hp: 1, dodge: 0.25 }, owl: { h: 40, low: 24, v: 50, hp: 2, dodge: 0.45 } };
 
-  const FOE = {
-    bug: { w: 26, h: 22, v: 42, kv: 270 },
-    bird: { w: 28, h: 20, v: 78, kv: 270 },
-    plant: { w: 24, h: 36, v: 0, kv: 215 },
-  };
-  const BIRD_ALT = 25;
-
-  const floorY = f => 0 - f * FH; // 0 - … は -0 を避けるため
+  const floorY = f => 0 - f * FH;
+  const floorOf = y => Math.round(-y / FH);
   const approach = (v, to, d) => (v < to ? Math.min(to, v + d) : Math.max(to, v - d));
   const inShaft = (c, x) => Math.abs(x - c.x) < SW / 2;
+  const rnd = s => (s.seed = (s.seed * 48271) % 2147483647) / 2147483647;
 
   function create(stage, opts = {}) {
     const cars = stage.shafts.map((h, i) => ({
@@ -41,24 +30,29 @@
       cars[b].slave = true;
       cars[b].y = cars[b].py = mirror(cars[a], cars[a].y);
     }
-    return {
-      stage, cars, N: stage.floors, t: 0, status: 'play', why: '', ev: [],
-      score: opts.score || 0, combo: 0, comboT: 0, got: 0, kills: 0,
-      waterY: 70, waterOn: false, wetT: 0, needT: 0, prev: {}, seed: 7,
+    const s = {
+      // 最上階の天井も床として扱うので、階数 +1
+      stage, cars, N: stage.floors + 1, t: 0, status: 'play', why: '', ev: [],
+      score: opts.score || 0, combo: 0, comboT: 0, kills: 0, prev: {}, seed: opts.seed || 20261,
+      need: stage.doors.filter(d => d.who).length, saved: [], needT: 0, dawn: false,
+      spawnT: 3, noFoes: !!opts.noFoes,
       player: {
         x: stage.start.x, feet: 0, vx: 0, vy: 0, dir: 1, h: STAND, hp: 3, inv: 0,
-        ground: true, on: null, crouch: false, climb: null, fallFrom: 0,
+        ground: true, on: null, crouch: false, door: null, fallFrom: 0,
         coyote: 0, buffer: 0, cool: 0, fireT: 0, kv: 0, kt: 0, walk: 0,
       },
-      seeds: stage.seeds.map(o => ({ ...o, y: floorY(o.f), state: 'wait' })),
-      soil: (stage.soil || []).map(o => ({ ...o, y: floorY(o.f), taken: false })),
-      foes: (opts.noFoes ? [] : stage.enemies).map(e => ({
-        t: e.t, x: e.x, feet: floorY(e.f), dir: e.d || 1, v: e.v || FOE[e.t].v,
-        w: FOE[e.t].w, h: FOE[e.t].h, alt: e.t === 'bird' ? BIRD_ALT : 0,
-        vy: 0, kv: 0, stun: 0, ground: true, on: null, fallFrom: floorY(e.f),
-        cd: 1.4, high: true, aim: 0, walk: 0, alive: true,
-      })),
-      puffs: [], shots: [],
+      doors: stage.doors.map(d => ({ ...d, open: 0, done: false })),
+      foes: [], shots: [],
+    };
+    if (!s.noFoes) for (const a of stage.agents) s.foes.push(agent(s, 'crow', a.x, floorY(a.f), a.d));
+    return s;
+  }
+
+  function agent(s, t, x, feet, dir) {
+    return {
+      t, x, feet, dir, w: 22, h: FOE[t].h, v: FOE[t].v, hp: FOE[t].hp, alive: true,
+      vy: 0, ground: true, on: null, fallFrom: feet, walk: 0, born: 0, flash: 0,
+      cd: 0.9 + rnd(s) * 0.6, aim: 0, low: false, hold: 0, duck: 0, lost: 0, rideT: 0, plan: 3,
     };
   }
 
@@ -128,8 +122,6 @@
 
   // ---- 昇降機 ----
 
-  function floodFloor(s) { return Math.max(0, Math.ceil((4 - s.waterY) / FH)); }
-
   function atFloor(c) {
     const f = Math.round(-c.y / FH);
     return Math.abs(floorY(f) - c.y) < 0.01 ? f : null;
@@ -172,17 +164,14 @@
       } else if (at !== null && c.wait > 0) {
         c.wait -= dt;
       } else {
-        // 誰も乗っていないカゴは巡回する。水に沈んだ階へは降りない。
-        const low = mate ? c.lo : Math.min(c.hi, Math.max(c.lo, floodFloor(s)));
+        // 誰も操作していないカゴは巡回する
         if (at !== null) {
           if (at >= c.hi) c.dir = -1;
-          else if (at <= low) c.dir = 1;
+          else if (at <= c.lo) c.dir = 1;
         }
-        if (!(at !== null && low >= c.hi)) {
-          const to = floorY(at !== null ? at + c.dir : c.dir > 0 ? up : down);
-          ny = approach(c.y, to, CRUISE * dt);
-          if (ny === to) c.wait = 1.1;
-        }
+        const to = floorY(at !== null ? at + c.dir : c.dir > 0 ? up : down);
+        ny = approach(c.y, to, CRUISE * dt);
+        if (ny === to) c.wait = 1.1;
       }
 
       const oldY = c.y;
@@ -205,7 +194,7 @@
     const p = s.player, dy = c.y - c.py, under = c.y + CART;
     if (dy > 0) {
       for (const e of s.foes) {
-        if (e.alive && e.ground && !e.alt && inShaft(c, e.x) && e.feet > under && e.feet - e.h < under) kill(s, e, 'crush');
+        if (e.alive && e.ground && inShaft(c, e.x) && e.feet > under && e.feet - e.h < under) kill(s, e, 'crush');
       }
       if (p.ground && inShaft(c, p.x) && p.feet > under && p.feet - p.h < under) {
         hurt(s, p.x < c.x ? -1 : 1, 'crush');
@@ -250,14 +239,13 @@
 
   function hurt(s, dir, why) {
     const p = s.player;
-    if (s.status !== 'play' || (p.inv > 0 && why !== 'water')) return;
+    if (s.status !== 'play' || p.inv > 0 || p.door) return;
     p.hp -= 1;
     p.inv = 1.7;
-    p.climb = null;
-    if (why !== 'water' && why !== 'fall') {
-      p.kv = dir * 150;
-      p.kt = 0.2;
-      if (p.ground) { p.vy = -150; p.ground = false; p.on = null; p.fallFrom = p.feet; }
+    if (why !== 'fall') {
+      p.kv = dir * 130;
+      p.kt = 0.16;
+      if (p.ground) { p.vy = -130; p.ground = false; p.on = null; p.fallFrom = p.feet; }
     }
     s.ev.push({ k: 'hurt', why, x: p.x, y: p.feet - 20 });
     if (p.hp <= 0) {
@@ -270,15 +258,69 @@
   function kill(s, e, how) {
     if (!e.alive) return;
     e.alive = false;
-    let pts = 0;
-    if (how !== 'water') {
-      s.combo = s.comboT > 0 ? Math.min(5, s.combo + 1) : 1;
-      s.comboT = 5;
-      s.kills += 1;
-      pts = { drop: 150, crush: 300, thorn: 250 }[how] * s.combo;
-      s.score += pts;
+    s.combo = s.comboT > 0 ? Math.min(5, s.combo + 1) : 1;
+    s.comboT = 4;
+    s.kills += 1;
+    const pts = ({ shot: 100, drop: 200, crush: 300, door: 300 }[how] + (e.t === 'owl' ? 100 : 0)) * s.combo;
+    s.score += pts;
+    s.ev.push({ k: 'kill', how, t: e.t, x: e.x, y: e.feet - e.h / 2, pts, combo: s.combo });
+  }
+
+  // ---- ドア ----
+
+  // いま入れるドアの番号(なければ -1)
+  function doorAt(s) {
+    const p = s.player;
+    if (!p.ground || p.on || p.door) return -1;
+    return s.doors.findIndex(d => floorY(d.f) === p.feet && Math.abs(d.x - p.x) < (d.goal ? 26 : 17));
+  }
+
+  function enter(s, i) {
+    const p = s.player, d = s.doors[i];
+    if (d.goal) {
+      if (s.saved.length >= s.need) return finish(s, d);
+      if (s.needT <= 0) { s.needT = 1.5; s.ev.push({ k: 'need', x: p.x, y: p.feet - 54 }); }
+      return;
     }
-    s.ev.push({ k: 'kill', how, t: e.t, x: e.x, y: e.feet - e.alt - e.h / 2, pts, combo: s.combo });
+    const mode = d.who && !d.done ? 'who' : d.link ? 'link' : d.soup && !d.done && p.hp < 3 ? 'soup' : 'hide';
+    Object.assign(p, { door: { i, t: 0, mode }, x: d.x, vx: 0, crouch: false, h: STAND, buffer: 0 });
+    d.open = 0.35;
+    s.ev.push({ k: 'door', x: d.x, y: p.feet - 30 });
+  }
+
+  function inside(s, dt, hit) {
+    const p = s.player, r = p.door, d = s.doors[r.i];
+    r.t += dt;
+    if (r.mode === 'link' && r.t > 0.45) {
+      const j = s.doors.findIndex((o, k) => k !== r.i && o.link === d.link);
+      p.x = s.doors[j].x;
+      p.feet = p.fallFrom = floorY(s.doors[j].f);
+      leave(s, j);
+    } else if (r.mode === 'who' && r.t > 0.9) {
+      d.done = true;
+      s.saved.push(d.who);
+      s.score += 500;
+      s.ev.push({ k: 'save', who: d.who, x: d.x, y: p.feet - 40, full: s.saved.length === s.need });
+      leave(s, r.i);
+    } else if (r.mode === 'soup' && r.t > 0.7) {
+      d.done = true;
+      p.hp += 1;
+      s.ev.push({ k: 'heal', x: d.x, y: p.feet - 40 });
+      leave(s, r.i);
+    } else if (r.mode === 'hide') {
+      const any = ['up', 'down', 'left', 'right', 'jump', 'fire'].some(hit);
+      if (r.t > 3 || (r.t > 0.25 && any)) leave(s, r.i);
+    }
+  }
+
+  // 出るとき、扉のまん前にいる敵ははね飛ばす
+  function leave(s, i) {
+    const p = s.player, d = s.doors[i];
+    p.door = null;
+    p.inv = Math.max(p.inv, 0.45);
+    d.open = 0.45;
+    s.ev.push({ k: 'door', x: d.x, y: p.feet - 30, out: true });
+    for (const e of s.foes) if (e.alive && Math.abs(e.x - d.x) < 27 && Math.abs(e.feet - p.feet) < 20) kill(s, e, 'door');
   }
 
   // ---- プレイヤー ----
@@ -289,22 +331,17 @@
     p.inv = Math.max(0, p.inv - dt);
     p.cool = Math.max(0, p.cool - dt);
     p.fireT = Math.max(0, p.fireT - dt);
+    if (p.door) return inside(s, dt, hit);
     p.buffer = hit('jump') ? 0.12 : Math.max(0, p.buffer - dt);
     p.coyote = p.ground ? 0.08 : Math.max(0, p.coyote - dt);
     carry(s, p);
 
-    if (p.climb !== null) { climb(s, inp, dt, hit); return; }
-
-    if (p.ground) {
-      const vine = s.stage.vines.findIndex(v => Math.abs(v.x - p.x) < 14 && (
-        (hit('up') && Math.abs(p.feet - floorY(v.f)) < 1) ||
-        (hit('down') && Math.abs(p.feet - floorY(v.f + 1)) < 1)));
-      if (vine >= 0) {
-        Object.assign(p, { climb: vine, ground: false, on: null, crouch: false, h: STAND, vx: 0, x: s.stage.vines[vine].x });
-        p.feet += inp.up ? -2 : 2;
-        return;
-      }
-      if (hit('up')) {
+    if (p.ground && hit('up')) {
+      const i = doorAt(s);
+      if (i >= 0) {
+        enter(s, i);
+        if (p.door || s.status !== 'play') return;
+      } else {
         const near = callable(s);
         if (near) call(s, near.c, near.f);
       }
@@ -316,8 +353,7 @@
 
     const move = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (move) p.dir = move;
-    const wet = s.waterY < p.feet - 10;
-    p.vx = p.crouch ? 0 : move * WALK * (wet ? 0.6 : 1);
+    p.vx = p.crouch ? 0 : move * WALK;
     if (p.kt > 0) { p.kt -= dt; p.vx = p.kv; }
 
     if (p.buffer > 0 && p.coyote > 0 && !p.crouch) {
@@ -325,11 +361,12 @@
       s.ev.push({ k: 'jump', x: p.x, y: p.feet });
     }
 
-    if (inp.fire && p.cool <= 0) {
-      p.cool = 0.38;
-      p.fireT = 0.18;
-      s.puffs.push({ x: p.x + p.dir * 12, y: p.feet - (p.crouch ? 11 : 26), dir: p.dir, life: 0.5 });
-      s.ev.push({ k: 'puff', x: p.x + p.dir * 20, y: p.feet - (p.crouch ? 11 : 26), dir: p.dir });
+    if (inp.fire && p.cool <= 0 && s.shots.filter(b => b.mine).length < 3) {
+      p.cool = 0.28;
+      p.fireT = 0.12;
+      const y = p.feet - (p.crouch ? 11 : 26);
+      s.shots.push({ x: p.x + p.dir * 14, y, vx: p.dir * 430, life: 0.85, mine: true });
+      s.ev.push({ k: 'fire', x: p.x + p.dir * 20, y, dir: p.dir });
     }
 
     if (p.vx) {
@@ -341,20 +378,6 @@
       s.ev.push({ k: 'land', x: p.x, y, hard: dist > FALL_HURT });
       if (dist > FALL_HURT) { p.inv = 0; hurt(s, 0, 'fall'); }
     });
-  }
-
-  function climb(s, inp, dt, hit) {
-    const p = s.player, v = s.stage.vines[p.climb];
-    const d = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
-    p.feet -= d * CLIMB * dt;
-    p.walk += Math.abs(d) * CLIMB * dt;
-    const top = floorY(v.f + 1), bottom = floorY(v.f);
-    if (p.feet <= top || p.feet >= bottom) {
-      p.feet = p.feet <= top ? top : bottom;
-      Object.assign(p, { climb: null, ground: true, on: null, vy: 0 });
-    } else if (hit('jump')) {
-      Object.assign(p, { climb: null, vy: 0, fallFrom: p.feet, buffer: 0, coyote: 0 });
-    }
   }
 
   // 足場に立つ/落ちる/着地する。プレイヤーと敵で共用。
@@ -395,131 +418,151 @@
     }
   }
 
-  // ---- 敵 ----
+  // ---- エージェント ----
 
   function stepFoe(s, e, dt) {
+    const p = s.player, K = FOE[e.t];
     carry(s, e);
-    e.stun = Math.max(0, e.stun - dt);
-    const pushed = Math.abs(e.kv) > 5;
+    e.flash = Math.max(0, e.flash - dt);
+    if (e.born > 0) { e.born -= dt; return; }
+    e.duck = Math.max(0, e.duck - dt);
+    e.hold = Math.max(0, e.hold - dt);
+
+    const dx = p.x - e.x;
+    const sees = !p.door && e.ground && Math.abs(p.feet - e.feet) < 30 && Math.abs(dx) < 370 && !wallBetween(s, e.feet, e.x, p.x);
+    const car = e.on && e.on.kind === 'car' ? s.cars[e.on.i] : null;
     let vx = 0;
-    if (pushed) {
-      vx = e.kv;
-      e.kv = approach(e.kv, 0, 520 * dt);
-    } else if (e.stun <= 0 && e.ground) {
-      vx = e.dir * e.v;
+
+    if (sees) {
+      e.lost = 0;
+      if (!e.aim) e.dir = dx < 0 ? -1 : 1;
+      e.cd -= dt;
+      if (e.cd < 0.5 && !e.aim) {
+        e.aim = 1;
+        e.low = rnd(s) < (p.crouch ? 0.65 : 0.4);
+        s.ev.push({ k: 'aim', x: e.x, y: e.feet - 30 });
+      }
+      if (e.cd <= 0) {
+        const y = e.feet - (e.low ? 10 : 28);
+        s.shots.push({ x: e.x + e.dir * 16, y, vx: e.dir * s.stage.foes.shot, life: 2.4, mine: false });
+        s.ev.push({ k: 'shot', x: e.x + e.dir * 18, y, dir: e.dir });
+        e.cd = (e.t === 'owl' ? 1.2 : 1.6) + rnd(s) * 0.7;
+        e.aim = 0;
+        e.hold = 0.3;
+      } else if (!e.aim && !e.duck && !e.hold && Math.abs(dx) > 130) {
+        vx = e.dir * e.v;
+      }
+    } else {
+      e.lost += dt;
+      e.aim = 0;
+      e.cd = Math.max(e.cd, 0.8);
+      if (car) vx = ride(s, e, car, dt);
+      else if (!e.hold) vx = e.dir * e.v;
+      if (!car && e.lost > 7 && slipAway(s, e, dt)) return;
     }
+    if (!car) { e.rideT = 0; e.plan = 2 + rnd(s) * 6; }
+    e.h = e.duck > 0 || ((e.aim || e.hold) && e.low) ? K.low : K.h;
+
     if (vx) {
       const nx = e.x + vx * dt;
-      if (blocked(s, e.x, nx, e.feet, e.h)) {
-        if (pushed) {
-          if (Math.abs(e.kv) > 110) {
-            e.stun = Math.max(e.stun, 2.8);
-            s.ev.push({ k: 'thud', x: e.x, y: e.feet - e.h / 2 });
-          }
-          e.kv *= -0.3;
-        } else e.dir *= -1;
-      } else if (!pushed && e.t === 'bug' && !support(s, nx, e.feet)) {
-        e.dir *= -1;
+      if (blocked(s, e.x, nx, e.feet, K.h) || !support(s, nx, e.feet)) {
+        if (!sees) e.dir = vx > 0 ? -1 : 1;
       } else {
         e.x = nx;
+        e.dir = vx > 0 ? 1 : -1;
         e.walk += Math.abs(vx) * dt;
       }
     }
-
-    if (e.t === 'bird') {
-      if (e.stun > 0) e.alt = Math.max(0, e.alt - 170 * dt);
-      else if (e.ground) {
-        // 気絶していない鳥は縦穴の上も飛び越える
-        e.alt = Math.min(BIRD_ALT, e.alt + 60 * dt);
-        e.on = null;
-        e.feet = approach(e.feet, floorY(Math.round(-e.feet / FH)), 60 * dt);
-        return waterCheck(s, e);
-      }
-      if (e.alt > 0) return waterCheck(s, e);
-    }
-    if (e.t === 'plant') aim(s, e, dt);
-
     fall(s, e, dt, dist => { if (dist > FALL_KILL) kill(s, e, 'drop'); });
-    waterCheck(s, e);
   }
 
-  function waterCheck(s, e) {
-    if (e.alive && s.waterY < e.feet - e.alt - e.h) kill(s, e, 'water');
-  }
-
-  function aim(s, e, dt) {
-    const p = s.player, dx = p.x - e.x;
-    const sees = e.stun <= 0 && e.ground && Math.abs(p.feet - e.feet) < 45 &&
-      Math.abs(dx) < 330 && !wallBetween(s, e.feet, e.x, p.x);
-    if (!sees) { e.cd = Math.max(e.cd, 0.9); e.aim = 0; return; }
-    if (e.aim === 0) e.dir = dx < 0 ? -1 : 1;
-    e.cd -= dt;
-    if (e.cd < 0.6 && e.aim === 0) {
-      s.seed = (s.seed * 16807) % 2147483647;
-      e.high = s.seed % 100 < 50;
-      e.aim = 1;
-      s.ev.push({ k: 'aim', x: e.x, y: e.feet - 24 });
+  // カゴに乗った敵は、プレイヤーのいる階か、しびれを切らした階で降りる
+  function ride(s, e, car, dt) {
+    e.rideT += dt;
+    const f = atFloor(car);
+    if (f !== null && e.rideT > 0.6 && (f === floorOf(s.player.feet) || e.rideT > e.plan)) {
+      return (s.player.x < e.x ? -1 : 1) * e.v;
     }
-    if (e.cd <= 0) {
-      s.shots.push({ x: e.x + e.dir * 16, y: e.feet - (e.high ? 31 : 9), vx: e.dir * 155, life: 3.2, mine: false });
-      s.ev.push({ k: 'shot', x: e.x, y: e.feet - 24 });
-      e.cd = 2.1;
-      e.aim = 0;
-    }
+    return Math.abs(e.x - car.x) > 3 ? Math.sign(car.x - e.x) * e.v : 0;
   }
 
-  // ---- 風・トゲ ----
-
-  function foeBox(e) { return { l: e.x - e.w / 2, r: e.x + e.w / 2, t: e.feet - e.alt - e.h, b: e.feet - e.alt }; }
-
-  function hitFoe(s, x, y, r) {
-    return s.foes.find(e => {
-      if (!e.alive) return false;
-      const b = foeBox(e);
-      return x + r > b.l && x - r < b.r && y + r > b.t && y - r < b.b;
-    });
+  // 見失って長い敵は、通りがかりのドアへ引っ込む(また近くのドアから出てくる)
+  function slipAway(s, e, dt) {
+    const d = s.doors.find(o => plain(o) && floorY(o.f) === e.feet && Math.abs(o.x - e.x) < e.v * dt);
+    if (!d || rnd(s) > 0.4) return false;
+    d.open = 0.4;
+    e.alive = false;
+    return true;
   }
 
-  function roomFeet(y) { return floorY(Math.floor(-y / FH + 1e-6)); }
+  const plain = d => !d.goal && !d.link && !d.soup && !d.who;
+
+  function spawn(s, dt) {
+    const p = s.player, cfg = s.stage.foes, max = cfg.max + (s.dawn ? 2 : 0);
+    s.spawnT -= dt;
+    if (s.spawnT > 0) return;
+    s.spawnT = 0.5;
+    if (s.foes.length >= max) return;
+    const pf = floorOf(p.feet);
+    const from = s.doors.filter(d => plain(d) && Math.abs(d.f - pf) <= 1 &&
+      (d.f !== pf || Math.abs(d.x - p.x) > 130) && !(p.door && s.doors[p.door.i] === d));
+    if (!from.length) return;
+    const d = from[Math.floor(rnd(s) * from.length)];
+    const e = agent(s, rnd(s) < cfg.owl + (s.dawn ? 0.25 : 0) ? 'owl' : 'crow', d.x, floorY(d.f), p.x < d.x ? -1 : 1);
+    e.born = 0.55;
+    d.open = 0.6;
+    s.foes.push(e);
+    s.spawnT = cfg.every * (s.dawn ? 0.6 : 1) * (0.8 + rnd(s) * 0.4);
+    s.ev.push({ k: 'spawn', x: d.x, y: floorY(d.f) - 30 });
+  }
+
+  // ---- 弾 ----
+
+  const roomFeet = y => floorY(Math.floor(-y / FH + 1e-6));
 
   function stepShots(s, dt) {
     const p = s.player;
-    for (const a of s.puffs) {
-      const ox = a.x;
-      a.x += a.dir * 340 * dt;
-      a.life -= dt;
-      if (a.x < 0 || a.x > W || wallBetween(s, roomFeet(a.y), ox - a.dir * 6, a.x)) { a.life = 0; continue; }
-      const e = hitFoe(s, a.x, a.y, 10);
-      if (e) {
-        a.life = 0;
-        e.kv = a.dir * FOE[e.t].kv;
-        e.stun = Math.max(e.stun, 1.6);
-        e.aim = 0;
-        s.ev.push({ k: 'hit', x: a.x, y: a.y });
-        continue;
-      }
-      for (const b of s.shots) {
-        if (!b.mine && Math.abs(b.x - a.x) < 16 && Math.abs(b.y - a.y) < 14) {
-          Object.assign(b, { mine: true, vx: a.dir * 300, life: 1.6 });
-          a.life = 0;
-          s.ev.push({ k: 'reflect', x: b.x, y: b.y });
-        }
-      }
-    }
     for (const b of s.shots) {
       const ox = b.x;
       b.x += b.vx * dt;
       b.life -= dt;
-      if (b.x < 0 || b.x > W || wallBetween(s, roomFeet(b.y), ox, b.x)) { b.life = 0; continue; }
-      if (b.mine) {
-        const e = hitFoe(s, b.x, b.y, 5);
-        if (e) { b.life = 0; kill(s, e, 'thorn'); }
-      } else if (p.inv <= 0 && Math.abs(b.x - p.x) < 12 && b.y > p.feet - p.h - 2 && b.y < p.feet + 2) {
+      if (b.x < 0 || b.x > W || wallBetween(s, roomFeet(b.y), ox, b.x)) {
         b.life = 0;
-        hurt(s, Math.sign(b.vx), 'thorn');
+        s.ev.push({ k: 'spark', x: ox, y: b.y });
+        continue;
+      }
+      if (b.mine) {
+        for (const e of s.foes) {
+          if (!e.alive || Math.abs(e.feet - b.y - 19) > 60) continue;
+          // 高い弾は、膝をつかせた敵の頭上を抜ける
+          if (!b.seen && !e.duck && !e.born && b.y < e.feet - 24 && Math.abs(e.feet - b.y) < 40 && (e.x - b.x) * b.vx > 0 && Math.abs(e.x - b.x) < 95) {
+            b.seen = true;
+            if (rnd(s) < FOE[e.t].dodge && !e.aim) { e.duck = 0.55; e.h = FOE[e.t].low; }
+          }
+          if (Math.abs(b.x - e.x) < e.w / 2 + 4 && b.y + 2 > e.feet - e.h && b.y - 2 < e.feet) {
+            b.life = 0;
+            e.hp -= 1;
+            e.flash = 0.15;
+            s.ev.push({ k: 'hit', x: b.x, y: b.y });
+            if (e.hp <= 0) kill(s, e, 'shot');
+            break;
+          }
+        }
+      } else if (!p.door && p.inv <= 0 && Math.abs(b.x - p.x) < 11 && b.y > p.feet - p.h - 1 && b.y < p.feet + 2) {
+        b.life = 0;
+        hurt(s, Math.sign(b.vx), b.y > p.feet - 20 ? 'low' : 'high');
       }
     }
-    s.puffs = s.puffs.filter(a => a.life > 0);
+    // 弾どうしは打ち消し合う
+    for (const a of s.shots) {
+      if (!a.mine || a.life <= 0) continue;
+      const b = s.shots.find(q => !q.mine && q.life > 0 && Math.abs(q.x - a.x) < 11 && Math.abs(q.y - a.y) < 6);
+      if (b) {
+        a.life = b.life = 0;
+        s.score += 20;
+        s.ev.push({ k: 'clash', x: (a.x + b.x) / 2, y: a.y });
+      }
+    }
     s.shots = s.shots.filter(b => b.life > 0);
   }
 
@@ -531,75 +574,32 @@
     s.t += dt;
     s.comboT = Math.max(0, s.comboT - dt);
     s.needT = Math.max(0, s.needT - dt);
-
-    if (s.t > s.stage.water.delay) {
-      if (!s.waterOn) { s.waterOn = true; s.ev.push({ k: 'alarm', x: p.x, y: p.feet }); }
-      // 屋上だけは沈まない
-      s.waterY = Math.max(floorY(s.N - 1) + 24, s.waterY - s.stage.water.speed * dt);
-    }
+    for (const d of s.doors) d.open = Math.max(0, d.open - dt);
+    if (!s.dawn && s.t >= s.stage.night) { s.dawn = true; s.ev.push({ k: 'dawn', x: p.x, y: p.feet }); }
 
     stepCars(s, inp, dt);
     if (s.status === 'play') stepPlayer(s, inp, dt);
+    if (!s.noFoes) spawn(s, dt);
     for (const e of s.foes) if (e.alive) stepFoe(s, e, dt);
-    s.foes = s.foes.filter(e => e.alive);
     stepShots(s, dt);
-
     for (const e of s.foes) {
-      if (e.stun > 0 || !e.ground || p.inv > 0) continue;
-      const b = foeBox(e);
-      if (p.x + 6 > b.l && p.x - 6 < b.r && p.feet > b.t + 3 && p.feet - p.h < b.b - 1) hurt(s, p.x < e.x ? -1 : 1, e.t);
+      if (!e.alive || e.born > 0 || p.door || p.inv > 0) continue;
+      if (Math.abs(e.x - p.x) < 15 && p.feet > e.feet - e.h + 4 && p.feet - p.h < e.feet - 1) hurt(s, p.x < e.x ? -1 : 1, 'touch');
     }
-
-    for (const o of s.seeds) {
-      if (o.state !== 'wait') continue;
-      if (Math.abs(o.x - p.x) < 20 && Math.abs(o.y - p.feet) < 34) {
-        o.state = 'got';
-        s.got += 1;
-        s.score += 200;
-        s.ev.push({ k: 'seed', x: o.x, y: o.y - 16, pts: 200, full: s.got === s.stage.need });
-      } else if (s.waterY < o.y - 24) {
-        o.state = 'lost';
-        s.ev.push({ k: 'lost', x: o.x, y: o.y - 16 });
-      }
-    }
-    for (const o of s.soil) {
-      if (!o.taken && p.hp < 3 && Math.abs(o.x - p.x) < 20 && Math.abs(o.y - p.feet) < 34) {
-        o.taken = true;
-        p.hp += 1;
-        s.ev.push({ k: 'heal', x: o.x, y: o.y - 16 });
-      }
-    }
-
-    if (s.waterY < p.feet - 28) {
-      s.wetT += dt;
-      if (s.wetT > 1.3) { s.wetT = 0; hurt(s, 0, 'water'); }
-    } else s.wetT = Math.max(0, s.wetT - dt);
-
-    if (s.status === 'play' && p.ground && p.feet === floorY(s.N - 1) && Math.abs(p.x - s.stage.exit.x) < 24) {
-      if (s.got >= s.stage.need) finish(s);
-      else if (s.needT <= 0) { s.needT = 2; s.ev.push({ k: 'need', x: p.x, y: p.feet - 50 }); }
-    }
-    if (s.status === 'play' && s.seeds.filter(o => o.state !== 'lost').length < s.stage.need) {
-      s.status = 'short';
-      s.why = 'short';
-      s.ev.push({ k: 'dead', why: 'short', x: p.x, y: p.feet - 20 });
-    }
+    s.foes = s.foes.filter(e => e.alive);
     s.prev = { ...inp };
   }
 
-  function finish(s) {
-    const margin = Math.max(0, Math.floor((s.waterY - s.player.feet) / FH));
-    s.bonus = { margin, dry: margin * 100, extra: (s.got - s.stage.need) * 500, hp: s.player.hp * 100 };
-    s.score += s.bonus.dry + s.bonus.extra + s.bonus.hp;
+  function finish(s, d) {
+    const left = Math.max(0, Math.floor(s.stage.night - s.t));
+    s.bonus = { left, time: left * 10, hp: s.player.hp * 100, kills: s.kills };
+    s.score += s.bonus.time + s.bonus.hp;
     s.status = 'clear';
-    s.ev.push({ k: 'clear', x: s.player.x, y: s.player.feet });
+    s.ev.push({ k: 'clear', x: d.x, y: floorY(d.f) });
   }
 
-  const api = {
-    W, FH, SLAB, SW, CARH, CART, STAND, CROUCH, BIRD_ALT,
-    floorY, create, step, callable, solid, support, atFloor, mirror, wallBetween,
-  };
-  root.MZ = root.MZ || {};
-  root.MZ.core = api;
+  const api = { W, FH, SLAB, SW, CARH, CART, STAND, CROUCH, floorY, floorOf, create, step, callable, doorAt, solid, support, atFloor, mirror, wallBetween, agent };
+  root.TK = root.TK || {};
+  root.TK.core = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

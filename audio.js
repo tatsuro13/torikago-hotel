@@ -1,8 +1,10 @@
-// ミズカサ — 音。効果音も曲もその場で合成する(音声ファイルなし)。
+// トリカゴホテル — 音。効果音も曲もその場で合成する(音声ファイルなし)。
+// 曲は自作の 8 小節スウィング。取り返した楽譜のパートだけが鳴る。
 (function (root) {
   'use strict';
-  let ctx = null, master = null, musicBus = null, noiseBuf = null;
-  let muted = false, playing = false, timer = 0, nextT = 0, pos = 0, tension = 0;
+  let ctx = null, master = null, band = null, noiseBuf = null;
+  let muted = false, playing = false, timer = 0, nextT = 0, pos = 0, hot = 0;
+  let layers = new Set();
 
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -12,15 +14,15 @@
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.8;
     master.connect(ctx.destination);
-    musicBus = ctx.createGain();
-    musicBus.gain.value = 0.32;
-    musicBus.connect(master);
+    band = ctx.createGain();
+    band.gain.value = 0.42;
+    band.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
 
-  function tone(f0, f1, dur, { type = 'triangle', vol = 0.2, at = 0, bus = master, attack = 0.005 } = {}) {
+  function tone(f0, f1, dur, { type = 'triangle', vol = 0.2, at = 0, bus = master, attack = 0.005, lp = 0 } = {}) {
     if (!ctx) return;
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type;
@@ -29,7 +31,15 @@
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(bus);
+    let out = o;
+    if (lp) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(lp * 0.5, t);
+      f.frequency.exponentialRampToValueAtTime(lp, t + Math.min(0.06, dur / 2));
+      out = o.connect(f);
+    }
+    out.connect(g).connect(bus);
     o.start(t);
     o.stop(t + dur + 0.03);
   }
@@ -45,79 +55,95 @@
     f.frequency.exponentialRampToValueAtTime(to, t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    n.connect(f).connect(g).connect(master === bus ? master : bus);
+    n.connect(f).connect(g).connect(bus);
     n.start(t, Math.random() * 0.5);
     n.stop(t + dur + 0.02);
   }
 
+  const run = (list, dur, gap, o = {}) => list.forEach((f, i) => tone(f, f, dur, { ...o, at: (o.at || 0) + i * gap }));
+
   const SFX = {
-    puff: () => { noise(0.17, 900, { vol: 0.35, to: 2600, q: 0.8 }); tone(240, 420, 0.1, { type: 'sine', vol: 0.12 }); },
-    hit: () => { tone(320, 130, 0.13, { vol: 0.25 }); noise(0.06, 1800, { vol: 0.15 }); },
-    thud: () => { tone(120, 55, 0.16, { type: 'sine', vol: 0.4 }); noise(0.08, 400, { vol: 0.2 }); },
-    jump: () => tone(260, 520, 0.12, { type: 'sine', vol: 0.18 }),
-    land: () => noise(0.05, 300, { vol: 0.12 }),
-    ding: () => { tone(1318, 1318, 0.5, { type: 'sine', vol: 0.12 }); tone(988, 988, 0.6, { type: 'sine', vol: 0.1, at: 0.13 }); },
-    call: () => tone(700, 700, 0.06, { type: 'square', vol: 0.05 }),
-    seed: () => [523, 659, 880, 1175].forEach((f, i) => tone(f, f, 0.28, { vol: 0.16, at: i * 0.06 })),
-    full: () => [587, 740, 988, 1480].forEach((f, i) => tone(f, f, 0.5, { vol: 0.16, at: 0.3 + i * 0.09 })),
-    heal: () => [392, 523, 784].forEach((f, i) => tone(f, f, 0.25, { type: 'sine', vol: 0.18, at: i * 0.08 })),
-    kill: n => { const k = 1 + (n || 1) * 0.12; tone(420 * k, 840 * k, 0.12, { vol: 0.2 }); tone(630 * k, 1260 * k, 0.18, { vol: 0.16, at: 0.08 }); },
-    reflect: () => { tone(1500, 2400, 0.12, { type: 'square', vol: 0.07 }); },
-    aim: () => tone(180, 230, 0.12, { type: 'sawtooth', vol: 0.05 }),
-    shot: () => tone(620, 210, 0.12, { type: 'sawtooth', vol: 0.08 }),
-    hurt: () => { noise(0.2, 2600, { vol: 0.35, to: 700, q: 2 }); tone(300, 90, 0.22, { type: 'square', vol: 0.12 }); },
-    dead: () => { [392, 330, 262, 175].forEach((f, i) => tone(f, f * 0.94, 0.32, { vol: 0.2, at: 0.1 + i * 0.16 })); noise(0.35, 3200, { vol: 0.3, to: 500 }); },
-    lost: () => tone(330, 165, 0.45, { type: 'sine', vol: 0.18 }),
-    need: () => { tone(220, 220, 0.1, { type: 'square', vol: 0.06 }); tone(196, 196, 0.16, { type: 'square', vol: 0.06, at: 0.13 }); },
-    alarm: () => [0, 0.34, 0.68].forEach(at => tone(330, 495, 0.28, { type: 'sawtooth', vol: 0.07, at })),
-    clear: () => [523, 587, 784, 880, 1047, 1319].forEach((f, i) => tone(f, f, 0.45, { vol: 0.17, at: i * 0.1 })),
+    fire: () => { noise(0.06, 1500, { vol: 0.4, to: 500, q: 0.7 }); tone(520, 190, 0.09, { type: 'square', vol: 0.12 }); },
+    shot: () => { noise(0.07, 900, { vol: 0.3, to: 300, q: 0.7 }); tone(300, 110, 0.12, { type: 'square', vol: 0.12 }); },
+    hit: () => tone(260, 120, 0.09, { vol: 0.28 }),
+    spark: () => noise(0.03, 3200, { vol: 0.08 }),
+    clash: () => { tone(1900, 1300, 0.1, { type: 'square', vol: 0.08 }); noise(0.05, 5200, { vol: 0.2 }); },
+    aim: () => tone(210, 260, 0.07, { type: 'square', vol: 0.035 }),
+    jump: () => tone(280, 540, 0.11, { type: 'sine', vol: 0.16 }),
+    land: () => noise(0.05, 280, { vol: 0.12 }),
+    door: out => { tone(out ? 190 : 150, out ? 130 : 210, 0.09, { type: 'sine', vol: 0.22 }); noise(0.06, 520, { vol: 0.2, at: 0.05 }); },
+    ding: () => { tone(1175, 1175, 0.5, { type: 'sine', vol: 0.12 }); tone(1568, 1568, 0.5, { type: 'sine', vol: 0.08, at: 0.1 }); },
+    call: () => tone(760, 760, 0.05, { type: 'square', vol: 0.05 }),
+    kill: n => { const k = 1 + (n || 1) * 0.12; tone(520 * k, 260 * k, 0.12, { vol: 0.2 }); tone(700 * k, 1050 * k, 0.16, { vol: 0.13, at: 0.07 }); },
+    save: () => run([523, 622, 784, 1047], 0.26, 0.07, { vol: 0.18 }),
+    full: () => run([784, 932, 1175, 1568], 0.4, 0.09, { vol: 0.16, at: 0.35 }),
+    heal: () => run([392, 494, 587], 0.24, 0.08, { type: 'sine', vol: 0.18 }),
+    need: () => run([220, 185], 0.14, 0.13, { type: 'square', vol: 0.06 }),
+    dawn: () => run([294, 294, 440], 0.5, 0.4, { type: 'sine', vol: 0.24 }),
+    hurt: () => { noise(0.16, 1900, { vol: 0.32, to: 500, q: 1.4 }); tone(340, 110, 0.2, { type: 'square', vol: 0.12 }); },
+    dead: () => run([466, 392, 311, 196], 0.34, 0.17, { vol: 0.2, at: 0.1 }),
+    clear: () => run([523, 622, 784, 932, 1047, 1245], 0.5, 0.1, { vol: 0.17 }),
   };
 
-  // ---- 曲: 6/8 拍子の自作ループ(8 小節 × 2)----
-  // 数字は D を 0 とした半音。null は休み。
-  const ROOTS = [0, 5, -2, 3, 0, 7, -4, -5];
-  const COLOR = [[0, 7, 14], [0, 7, 11], [0, 7, 14], [0, 4, 11], [0, 7, 15], [0, 7, 10], [0, 4, 11], [0, 5, 10]];
-  const TUNE = [
-    [14, null, 10, 12, null, 7], [9, null, null, 12, 14, null], [17, null, 14, 10, null, 12], [7, null, null, null, 10, 9],
-    [14, null, 15, 17, null, 22], [19, null, null, 17, 14, null], [15, null, 12, 8, null, 10], [12, null, null, 9, null, null],
-    [null, 2, 5, 10, null, 9], [null, 5, 9, 14, null, 12], [10, null, 12, 14, null, 17], [15, null, null, 14, null, 10],
-    [22, null, 21, 17, null, 14], [15, null, 14, 10, null, 7], [8, null, 12, 15, null, 19], [17, null, null, 14, null, 9],
+  // 数字は C を 0 とした半音。1 小節 = 8 分音符 8 つ。_ は休み。
+  const _ = null;
+  const BASS = [[0, 3, 7, 9], [8, 12, 6, 8], [5, 8, 12, 8], [7, 11, 14, 11], [3, 7, 10, 7], [1, 5, 8, 5], [2, 5, 8, 6], [7, 5, 4, 1]];
+  const CHORD = [[3, 9, 14], [6, 12, 15], [8, 15, 19], [5, 11, 20], [7, 12, 17], [5, 12, 15], [8, 12, 17], [5, 11, 15]];
+  const LEAD = [
+    [15, _, _, 14, _, 12, 9, _], [_, 8, 12, _, 15, _, _, 18], [19, _, 17, _, _, 15, 12, _], [14, _, _, _, 11, _, 8, _],
+    [10, _, 12, 15, _, _, 19, _], [_, 17, _, 15, 13, _, 12, _], [14, _, _, 17, _, 20, _, 17], [15, _, 14, _, 11, _, _, _],
   ];
-  const hz = n => 146.83 * Math.pow(2, n / 12);
+  const ANSWER = [
+    [_, _, _, _, _, _, 7, 9], [12, _, _, _, _, _, _, _], [_, _, _, _, _, _, 8, 12], [17, _, _, 14, _, _, _, _],
+    [_, _, _, _, 22, _, 19, _], [20, _, _, _, _, _, _, _], [_, _, 12, _, 14, _, _, _], [17, _, 20, _, 19, _, 17, 14],
+  ];
+  const hz = n => 130.81 * Math.pow(2, n / 12);
 
   function schedule() {
     if (!ctx || !playing) return;
-    const beat = 0.205 - tension * 0.05;
+    const beat = 0.4 - hot * 0.045;
     if (nextT < ctx.currentTime) nextT = ctx.currentTime + 0.05;
-    while (nextT < ctx.currentTime + 0.25) {
-      const at = nextT - ctx.currentTime, bar = Math.floor(pos / 6) % 16, k = pos % 6, r = ROOTS[bar % 8];
-      const o = { bus: musicBus, at };
-      const n = TUNE[bar][k];
-      if (n !== null) {
-        tone(hz(n + 12), hz(n + 12), 0.42, { ...o, type: 'triangle', vol: 0.34 });
-        tone(hz(n + 24), hz(n + 24), 0.12, { ...o, type: 'sine', vol: 0.12 });
+    while (nextT < ctx.currentTime + 0.3) {
+      const at = nextT - ctx.currentTime, bar = Math.floor(pos / 8) % 8, turn = Math.floor(pos / 64) % 2, k = pos % 8, on = k % 2 === 0;
+      const o = { bus: band, at };
+      if (on) {
+        const n = BASS[bar][k / 2];
+        tone(hz(n - 12), hz(n - 12), 0.34, { ...o, type: 'sine', vol: 0.5 });
+        if (layers.has('bass')) {
+          tone(hz(n - 12), hz(n - 12), 0.38, { ...o, type: 'triangle', vol: 0.42 });
+          noise(0.02, 900, { vol: 0.12, at, bus: band });
+        }
       }
-      if (k === 0 || k === 3) tone(hz(r - 12), hz(r - 12), 0.34, { ...o, type: 'sine', vol: k ? 0.32 : 0.5 });
-      const c = COLOR[bar % 8][[0, 1, 2, 1, 2, 1][k]];
-      tone(hz(r + c), hz(r + c), 0.2, { ...o, type: 'triangle', vol: 0.13 });
-      if (k === 2 || k === 5) noise(0.035, 6500, { vol: 0.07 + tension * 0.08, at, bus: musicBus });
-      if (tension > 0.5 && k % 2 === 0) tone(hz(r - 24), hz(r - 24), 0.1, { ...o, type: 'square', vol: 0.12 });
-      nextT += beat;
+      if (k === 2 || k === 6) noise(0.04, 7000, { vol: 0.12, at, bus: band, type: 'highpass' });
+      if (layers.has('drum')) {
+        if (on || k === 3 || k === 7) noise(on ? 0.12 : 0.06, 8200, { vol: on ? 0.13 : 0.09, at, bus: band, type: 'highpass' });
+        if (k === 2 || k === 6) noise(0.11, 1700, { vol: 0.2, at, bus: band, q: 0.6 });
+        if (k === 0 || (k === 5 && bar % 2)) tone(105, 48, 0.13, { ...o, type: 'sine', vol: 0.5 });
+      }
+      if (layers.has('piano') && (k === 1 || k === 4 || (k === 7 && bar % 2))) {
+        for (const n of CHORD[bar]) tone(hz(n), hz(n), k === 4 ? 0.26 : 0.16, { ...o, type: 'triangle', vol: 0.16 });
+      }
+      const lead = LEAD[bar][k];
+      if (layers.has('trumpet') && lead !== null) tone(hz(lead + 12), hz(lead + 12), 0.3, { ...o, type: 'sawtooth', vol: 0.15, attack: 0.02, lp: 2300 });
+      const ans = turn && !layers.has('trumpet') ? lead : ANSWER[bar][k];
+      if (layers.has('clarinet') && ans !== null) tone(hz(ans + 12), hz(ans + 12), 0.36, { ...o, type: 'square', vol: 0.09, attack: 0.03, lp: 1500 });
+      nextT += on ? beat * 0.62 : beat * 0.38; // はねるリズム
       pos++;
     }
   }
 
-  root.MZ = root.MZ || {};
-  root.MZ.audio = {
+  root.TK = root.TK || {};
+  root.TK.audio = {
     init,
     sfx(name, arg) { if (ctx && SFX[name]) SFX[name](arg); },
+    layers(list) { layers = new Set(list); },
     music(on) {
       if (on === playing) return;
       playing = on;
       clearInterval(timer);
       if (on) { pos = 0; nextT = 0; timer = setInterval(schedule, 60); }
     },
-    tension(v) { tension = v; },
+    hot(v) { hot = v; },
     mute(v) { muted = v; if (master) master.gain.setTargetAtTime(v ? 0 : 0.8, ctx.currentTime, 0.02); },
   };
 })(globalThis);
