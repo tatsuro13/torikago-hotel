@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ミズカサ</title>
+<meta name="claude:search" content="ミズカサは、下から水が上がってくる巨大温室の塔を、植木鉢ロボットのハチが昇降機を乗り継いで登る横から見たアクションゲーム。苗を集め、風のラッパで敵を縦穴へ吹き落とし、屋上の気球で脱出する。切り絵ふうの明るい絵で全4ステージ。キーボードとタッチの両方で遊べる。Elevator platform action game, original.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{--ink:#2f1b45;--paper:#fffaf0;--pot:#dd5f36;--pot-d:#a83d1a;--water:#12628f;--car:#f6b92f;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#5fb4d9;color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2{font-family:"Dela Gothic One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif;font-weight:400;margin:0;line-height:1.1}
+p{margin:0}
+button{font:inherit;font-weight:900;color:var(--ink);cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+kbd{font:inherit;font-weight:900;display:inline-block;min-width:30px;padding:0 7px;text-align:center;background:var(--paper);border-radius:6px;box-shadow:0 2px 0 var(--ink)}
+[hidden]{display:none!important}
+
+.go{background:var(--pot);color:#fff;font-size:20px;padding:12px 30px;border-radius:8px 8px 22px 22px;box-shadow:inset 0 8px 0 #ee7a4c,0 4px 0 var(--pot-d);transition:transform .08s}
+.go:hover{transform:translateY(-2px)}
+.go:active{transform:translateY(3px)}
+.sub{background:none;text-decoration:underline;text-underline-offset:4px;padding:8px 14px}
+
+#title{position:fixed;inset:0;display:flex;gap:clamp(14px,2.4vw,38px);padding:clamp(18px,5vh,54px) clamp(18px,4vw,64px);width:min(44vw,720px)}
+#title h1{writing-mode:vertical-rl;font-size:min(20.5vh,13vw);line-height:1;color:transparent;background:linear-gradient(var(--ink) 0 58%,var(--water) 58.2%);-webkit-background-clip:text;background-clip:text;align-self:flex-start}
+.intro{display:flex;flex-direction:column;justify-content:flex-end;gap:16px;align-items:flex-start;max-width:300px}
+.intro>p{font-weight:700}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;align-items:center;margin:0;font-size:15px;font-weight:700}
+.keys dt{display:flex;gap:4px}.keys dd{margin:0}
+#stages{display:flex;flex-wrap:wrap;gap:6px}
+#stages button{background:var(--paper);border-radius:8px;padding:6px 12px;font-size:14px}
+#stages button:disabled{opacity:.5;cursor:not-allowed}
+#best{font-size:15px;min-height:0}#best:empty{display:none}
+
+.card{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:20px;background:rgba(18,98,143,.62)}
+.card>div{background:var(--paper);border-radius:14px 14px 44px 44px;padding:30px clamp(22px,5vw,48px) 26px;display:grid;gap:14px;justify-items:center;width:min(92vw,440px)}
+.card h2{font-size:clamp(26px,5vw,36px)}
+.card table{border-collapse:collapse;width:100%;font-weight:700}
+.card th,.card td{padding:5px 4px;text-align:right;font-weight:700;border-bottom:2px dotted #d9c9d6}
+.card th{text-align:left}
+.score{font-size:34px;font-weight:900;line-height:1.1}
+
+#banner{position:fixed;left:0;right:0;top:25%;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+#banner.on{opacity:1}
+#banner h2{font-size:clamp(28px,5.4vw,52px);color:var(--paper);paint-order:stroke;-webkit-text-stroke:10px var(--ink)}
+#banner p{display:inline-block;margin-top:10px;background:var(--ink);color:var(--paper);font-weight:700;padding:4px 16px;border-radius:20px}
+
+#tools{position:fixed;top:18px;right:18px;display:flex;gap:8px}
+#tools button{width:46px;height:46px;border-radius:50%;background:rgba(255,250,240,.93);display:grid;place-items:center;padding:0}
+#tools svg{width:22px;height:22px;fill:var(--ink)}
+#mute[aria-pressed=true] .wave{display:none}#mute[aria-pressed=false] .off{display:none}
+body[data-mode=pause] #banner{opacity:0}
+body[data-mode=title] #pauseBtn,body[data-mode=menu] #pauseBtn{display:none}
+
+#pads{display:none;position:fixed;inset:auto 0 0;height:190px;touch-action:none;pointer-events:none}
+#pads [data-act]{position:absolute;width:64px;height:64px;border-radius:18px;background:rgba(255,250,240,.72);display:grid;place-items:center;font-weight:900;font-size:17px;pointer-events:auto;touch-action:none}
+#pads .on{background:var(--car)}
+#pads svg{width:26px;height:26px;fill:var(--ink)}
+@media (hover:none) and (pointer:coarse){
+  body:not([data-mode=title]):not([data-mode=menu]):not([data-mode=pause]) #pads{display:block}
+  .keys{display:none}
+}
+@media (max-width:619px){#tools{top:10px;right:10px}#tools button{width:40px;height:40px;min-height:40px}}
+@media (orientation:portrait){
+  #title{width:auto;padding:22px 20px;height:56%}
+  #title h1{font-size:min(12.5vh,21vw)}
+  .intro{justify-content:flex-start;padding-top:52px;gap:12px}
+  .keys{font-size:14px}
+}
+@media (orientation:landscape) and (max-height:480px){
+  #title{width:56vw;padding:16px 18px}
+  #title h1{font-size:21vh}
+  .intro{gap:9px;font-size:14px;line-height:1.45;max-width:350px;justify-content:center}
+  .keys{font-size:13px;gap:5px 8px;grid-template-columns:auto auto auto auto}
+  #stages button{min-height:36px;padding:4px 9px;font-size:13px}
+  .go{padding:9px 26px;font-size:18px}
+  .card>div{padding:18px 26px 14px;gap:8px}
+  #pads [data-act]{background:rgba(255,250,240,.55)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-mode="title">
+<canvas id="view" aria-label="ゲーム画面"></canvas>
+
+<section id="title" class="screen">
+  <h1>ミズカサ</h1>
+  <div class="intro">
+    <p>温室の塔に水が上がってくる。植木鉢ロボットのハチになって昇降機を乗り継ぎ、苗を連れて屋上の気球へ。</p>
+    <button id="start" class="go" type="button">塔に入る</button>
+    <dl class="keys">
+      <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>歩く</dd>
+      <dt><kbd>↑</kbd></dt><dd>カゴを呼ぶ、上へ</dd>
+      <dt><kbd>↓</kbd></dt><dd>しゃがむ、下へ</dd>
+      <dt><kbd>X</kbd></dt><dd>跳ぶ</dd>
+      <dt><kbd>Z</kbd></dt><dd>風を吹く</dd>
+    </dl>
+    <div id="stages" role="group" aria-label="棟を選ぶ"></div>
+    <p id="best"></p>
+  </div>
+</section>
+
+<section id="paused" class="screen card" hidden><div>
+  <h2>ひと休み</h2>
+  <button id="resume" class="go" type="button">つづける</button>
+  <button class="sub home" type="button">タイトルへ戻る</button>
+</div></section>
+
+<section id="dead" class="screen card" hidden><div>
+  <h2 id="deadHead"></h2>
+  <p id="deadTip"></p>
+  <p id="deadLeft"></p>
+  <button id="retry" class="go" type="button">この棟をやり直す</button>
+  <button class="sub home" type="button">タイトルへ戻る</button>
+</div></section>
+
+<section id="over" class="screen card" hidden><div>
+  <h2 id="overHead"></h2>
+  <p>鉢を使い切った。得点は</p>
+  <p id="overScore" class="score"></p>
+  <button id="again" class="go" type="button">同じ棟から始める</button>
+  <button class="sub home" type="button">タイトルへ戻る</button>
+</div></section>
+
+<section id="clear" class="screen card" hidden><div>
+  <h2 id="clearName"></h2>
+  <table><tbody id="clearRows"></tbody></table>
+  <p id="clearScore" class="score"></p>
+  <button id="next" class="go" type="button">次の棟へ</button>
+</div></section>
+
+<section id="ending" class="screen card" hidden><div>
+  <h2>すべての棟から脱出</h2>
+  <p>気球は雲の上へ。連れてきた苗は、水の来ない丘に植えられた。</p>
+  <p id="endScore" class="score"></p>
+  <p id="endBest"></p>
+  <button class="go home" type="button">タイトルへ戻る</button>
+</div></section>
+
+<div id="banner" aria-live="polite"><h2 id="bannerHead"></h2><p id="bannerSub"></p></div>
+
+<div id="tools">
+  <button id="mute" type="button" aria-pressed="false" aria-label="音を消す"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="wave" d="M14.5 8.2v7.6a4.2 4.2 0 0 0 0-7.6zM14.5 4v2.1a6.3 6.3 0 0 1 0 11.8V20a8.3 8.3 0 0 0 0-16z"/><path class="off" d="m15 9 1.4-1.4L19 10.200l2.600-2.600L23 9l-2.600 2.600L23 14.200l-1.400 1.400L19 13l-2.600 2.600L15 14.200l2.600-2.600z"/></svg></button>
+  <button id="pauseBtn" type="button" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+</div>
+
+<div id="pads" aria-hidden="true">
+  <div data-act="left" style="left:14px;bottom:52px"><svg viewBox="0 0 24 24"><path d="M16 4v16L5 12z"/></svg></div>
+  <div data-act="right" style="left:142px;bottom:52px"><svg viewBox="0 0 24 24"><path d="M8 4v16l11-8z"/></svg></div>
+  <div data-act="up" style="left:78px;bottom:88px"><svg viewBox="0 0 24 24"><path d="M4 16h16L12 5z"/></svg></div>
+  <div data-act="down" style="left:78px;bottom:16px"><svg viewBox="0 0 24 24"><path d="M4 8h16l-8 11z"/></svg></div>
+  <div data-act="fire" style="right:88px;bottom:28px">風</div>
+  <div data-act="jump" style="right:14px;bottom:74px">跳ぶ</div>
+</div>
+
+<script src="stages.js"></script>
+<script src="core.js"></script>
+<script src="audio.js"></script>
+<script src="draw.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
