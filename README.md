@@ -79,33 +79,20 @@ The hotel is drawn as an architectural section, with dimension lines and door sw
 
 The earlier illustrated look is still playable in `old-look/`. It shares the rules, stages and music with the current version.
 
-## Deploy to Cloudflare
+## Deploy to Cloudflare Workers
 
-There is nothing to build. The repository root is the complete site.
+There is nothing to build. `wrangler.jsonc` publishes the repository root as static assets, and `.assetsignore` lists the files that stay off the site.
 
-### Pages, from Git
-
-In the Cloudflare dashboard, open **Workers & Pages**, create a Pages application and import this repository. Then set:
+To deploy on every push, open the Worker in the Cloudflare dashboard, connect this repository under **Settings > Builds**, and set:
 
 | Setting | Value |
 |---|---|
 | Production branch | `main` |
-| Build command | `exit 0` |
-| Build output directory | `/` |
+| Build command | leave empty |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `/` |
 
-Every push to the production branch deploys the site. Everything in the repository is public on the site, including this README and the tests.
-
-### From the command line
-
-Run one of these in the repository root. They upload the folder as it is on your disk, so files that are not in Git can end up online too.
-
-```bash
-# Pages
-npx wrangler pages deploy .
-
-# Workers static assets, which Cloudflare recommends for new static sites
-npx wrangler deploy --assets . --name torikago-hotel --compatibility-date 2025-06-01
-```
+To deploy from your computer instead, run `npx wrangler deploy` in the repository root.
 
 ### Link previews
 
@@ -126,6 +113,7 @@ Social networks only load preview images from absolute URLs, so `index.html` con
 | `og.jpg` | Link preview image, 1200 × 630 |
 | `favicon.ico`, `icon-*.png`, `apple-touch-icon.png`, `site.webmanifest` | Icons and home screen settings |
 | `screenshots/` | Images used in this README |
+| `wrangler.jsonc`, `.assetsignore` | Cloudflare settings and the files left off the site |
 
 Run the tests with Node.js 20 or later. They check the rules, and an autopilot plays every stage to confirm it can be finished.
 

@@ -1,0 +1,12 @@
+# Files in the repository that the site does not need
+.git
+.claude
+.wrangler
+.DS_Store
+.assetsignore
+wrangler.jsonc
+README.md
+node_modules
+promo
+screenshots
+test

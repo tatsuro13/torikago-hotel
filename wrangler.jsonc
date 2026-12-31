@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "torikago-hotel",
+  "compatibility_date": "2025-06-01",
+  "assets": { "directory": "." }
+}
